@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <style>
+        * {
+            padding: 0;
+            margin: 0;
+        }
+        body {
+            padding: 20px;
+        }
+        #carousel {
+            list-style: none;
+            width: 200px;
+            height: 200px;
+            position: relative;
+        }
+        #carousel li {
+            width: 200px;
+            height: 200px;
+            line-height: 200px;
+            position: absolute;
+            text-align: center;
+            text-shadow: 0 0 5px #000;
+            font-size: 35px;
+            color: #fff;
+            opacity: 0;
+            transition: opacity 1s;
+        }
+        #carousel li:nth-child(1) {
+            background-color: palegreen;
+        }
+        #carousel li:nth-child(2) {
+            background-color: palevioletred;
+        }
+        #carousel li:nth-child(3) {
+            background-color: peru;
+        }
+        #carousel li:nth-child(4) {
+            background-color: purple;
+        }
+        #carousel li.active {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <p>轮播图</p>
+    <ul id="carousel">
+        <li class="active">震山的虎</li>
+        <li>敏捷的豹</li>
+        <li>远见的鹰</li>
+        <li>善战的狼</li>
+    </ul>
+    <button id="prev">上一张</button>
+    <button id="next">下一站</button>
+
+
+    <script>
+        // 轮播图
+        var carousel=document.querySelector('#carousel')
+        var items=carousel.children
+        var prevBtn=document.querySelector('#prev')
+        var nextBtn=document.querySelector('#next')
+
+        var index=0
+        nextBtn.addEventListener('click',function () {
+            items[index].className=''
+            if(index===items.length-1){
+                index=-1
+            }
+            index++;
+            items[index].className='active'
+        })
+        prevBtn.addEventListener('click',function () {
+            items[index].className=''
+            if(index===0){
+                index=items.length
+            }
+            index--;
+            items[index].className='active'
+        })
+    </script>
+</body>
+</html>

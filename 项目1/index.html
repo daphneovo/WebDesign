@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN" dir="ltr">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>我的任务管理器</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <!-- 头部 -->
+    <header class="header">
+        <h1>我的任务清单</h1>
+        <div class="stats">
+            <span>总计：<span id="totalTasks">0</span></span>
+            <span>已完成：<span id="completedTasks">0</span></span>
+        </div>
+    </header>
+
+    <!-- 主功能区 -->
+    <main class="main">
+        <!-- 任务输入区域 -->
+        <section class="input-section">
+            <div class="input-group">
+                <input type="text" id="taskInput" placeholder="添加新任务..." maxlength="100">
+                <button id="addTaskBtn">添加任务</button>
+            </div>
+            <div class="filter-group">
+                <button class="filter-btn active" data-filter="all">全部</button>
+                <button class="filter-btn" data-filter="pending">待完成</button>
+                <button class="filter-btn" data-filter="completed">已完成</button>
+            </div>
+        </section>
+
+        <!-- 任务列表区域 -->
+        <section class="tasks-section">
+            <ul id="taskList" class="task-list">
+                <!-- js动态生成 -->
+                <!-- <li class="task-item">
+                    <input type="checkbox" class="task-checkbox">
+                    <span class="task-text">学习JavaScript</span>
+                    <button class="delete-btn">删除</button>
+                </li> -->
+            </ul>
+
+            <!-- 空状态提示 -->
+            <div id="emptyState" class="empty-state" style="display: none;">
+                <p>还没有任务，赶快添加一个吧！</p>
+            </div>
+        </section>
+    </main>
+
+    <script src="javascript.js"></script>
+</body>
+
+</html>

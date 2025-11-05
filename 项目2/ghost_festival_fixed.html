@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Casper's Ghost Festival Adventure</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Creepster&family=Griffy&display=swap');
+        
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #0a0a0f;
+            font-family: 'Griffy', cursive;
+        }
+        
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        #score-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(20, 10, 40, 0.8);
+            border: 3px solid #6b4ba8;
+            border-radius: 15px;
+            padding: 15px;
+            color: white;
+            pointer-events: auto;
+            box-shadow: 0 0 20px rgba(107, 75, 168, 0.5);
+        }
+        
+        .score-item {
+            margin: 8px 0;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .icon {
+            font-size: 24px;
+        }
+        
+        #title {
+            font-family: 'Creepster', cursive;
+            font-size: 32px;
+            color: #b794f6;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 10px;
+        }
+        
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(20, 10, 40, 0.9);
+            border: 2px solid #6b4ba8;
+            border-radius: 10px;
+            padding: 10px 20px;
+            color: #e9d8fd;
+            text-align: center;
+            pointer-events: auto;
+        }
+        
+        #power-ups {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(20, 10, 40, 0.8);
+            border: 3px solid #6b4ba8;
+            border-radius: 15px;
+            padding: 15px;
+            color: white;
+            pointer-events: auto;
+        }
+        
+        .power-up-item {
+            margin: 8px 0;
+            padding: 8px;
+            background: rgba(107, 75, 168, 0.3);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .power-up-item:hover {
+            background: rgba(107, 75, 168, 0.5);
+            transform: scale(1.05);
+        }
+        
+        .power-up-item.active {
+            background: rgba(183, 148, 246, 0.6);
+            box-shadow: 0 0 15px rgba(183, 148, 246, 0.8);
+        }
+        
+        #combo-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            color: #ffd700;
+            font-family: 'Creepster', cursive;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        
+        .floating-text {
+            position: absolute;
+            color: #ffd700;
+            font-size: 24px;
+            font-weight: bold;
+            pointer-events: none;
+            animation: floatUp 2s ease-out forwards;
+        }
+        
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-100px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="ui-overlay">
+        <div id="score-panel">
+            <div id="title">Ghost Festival</div>
+            <div class="score-item">
+                <span class="icon">🍬</span>
+                <span>Candy: <span id="candy-count">0</span></span>
+            </div>
+            <div class="score-item">
+                <span class="icon">⭐</span>
+                <span>Score: <span id="score">0</span></span>
+            </div>
+            <div class="score-item">
+                <span class="icon">👻</span>
+                <span>Friends: <span id="friends">0</span>/10</span>
+            </div>
+            <div class="score-item">
+                <span class="icon">🎃</span>
+                <span>Pumpkins: <span id="pumpkins">0</span></span>
+            </div>
+            <div class="score-item">
+                <span class="icon">🔥</span>
+                <span>Combo: x<span id="combo">1</span></span>
+            </div>
+        </div>
+        
+        <div id="power-ups">
+            <div style="font-size: 20px; margin-bottom: 10px;">🎮 Power-Ups</div>
+            <div class="power-up-item" onclick="activatePowerUp('speed')">
+                <span>⚡ Speed Boost (Space)</span>
+            </div>
+            <div class="power-up-item" onclick="activatePowerUp('magnet')">
+                <span>🧲 Candy Magnet (M)</span>
+            </div>
+            <div class="power-up-item" onclick="activatePowerUp('glow')">
+                <span>✨ Super Glow (G)</span>
+            </div>
+        </div>
+        
+        <div id="instructions">
+            Move mouse to guide Casper | Click to dash | Collect candy 🍬 and find ghost friends 👻
+        </div>
+        
+        <div id="combo-display"></div>
+    </div>
+    
+    <script>
+        let bgCanvas, gameCanvas;
+        let ghostShader;
+        let mousePos, targetPos;
+        let time = 0;
+        let clickEffect = 0;
+        
+        // Game variables
+        let candies = [];
+        let ghostFriends = [];
+        let pumpkins = [];
+        let bats = [];
+        let particles = [];
+        let score = 0;
+        let candyCount = 0;
+        let friendCount = 0;
+        let pumpkinCount = 0;
+        let combo = 1;
+        let lastCollectTime = 0;
+        
+        // Power-ups
+        let speedBoost = false;
+        let speedBoostTimer = 0;
+        let magnetActive = false;
+        let magnetTimer = 0;
+        let superGlow = false;
+        let superGlowTimer = 0;
+        
+        // Casper state
+        let casperSize = 1.0;
+        let casperRotation = 0;
+        let dashSpeed = 0;
+        let trail = [];
+        
+        // Vertex shader
+        const vertexShader = `
+            attribute vec3 aPosition;
+            attribute vec2 aTexCoord;
+            
+            varying vec2 vTexCoord;
+            
+            uniform mat4 uProjectionMatrix;
+            uniform mat4 uModelViewMatrix;
+            
+            void main() {
+                vTexCoord = aTexCoord;
+                vec4 positionVec4 = vec4(aPosition, 1.0);
+                gl_Position = uProjectionMatrix * uModelViewMatrix * positionVec4;
+            }
+        `;
+        
+        // Fragment shader (same as before, keeping all the Casper rendering)
+        const fragmentShader = `
+            precision mediump float;
+            
+            varying vec2 vTexCoord;
+            
+            uniform vec2 u_resolution;
+            uniform vec2 u_mouse;
+            uniform float u_time;
+            uniform float u_clickEffect;
+            uniform float u_superGlow;
+            uniform float u_speedBoost;
+            
+            // Smooth minimum function
+            float smin(float a, float b, float k) {
+                float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+                return mix(b, a, h) - k * h * (1.0 - h);
+            }
+            
+            // SDF for rounded rectangle
+            float sdRoundedBox(vec2 p, vec2 b, float r) {
+                vec2 d = abs(p) - b + r;
+                return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - r;
+            }
+            
+            // Casper shape
+            float ghostShape(vec2 st, vec2 center) {
+                vec2 pos = st - center;
+                pos *= 1.8;
+                
+                // Add wobble when moving fast
+                pos.x += sin(u_time * 10.0) * u_speedBoost * 0.01;
+                
+                // Head
+                float head = length(pos - vec2(0.0, -0.12)) - 0.11;
+                
+                // Body
+                float body = length(pos * vec2(0.9, 0.7) - vec2(0.0, 0.02)) - 0.12;
+                
+                // Animated tail
+                float tailCurve = 0.0;
+                if (pos.y > -0.02) {
+                    vec2 tailPos = pos - vec2(0.0, 0.08);
+                    tailPos.x -= sin(tailPos.y * 8.0 + u_time * 3.0) * 0.08 * (1.0 + u_speedBoost);
+                    float tailWidth = 0.1 - pos.y * 0.15;
+                    tailCurve = length(tailPos * vec2(1.0, 0.4)) - tailWidth;
+                }
+                
+                float mainShape = smin(head, body, 0.08);
+                if (pos.y > -0.02) {
+                    mainShape = smin(mainShape, tailCurve, 0.05);
+                }
+                
+                // Animated arms
+                float waveAngle = sin(u_time * 3.0) * 0.2 * (1.0 + u_speedBoost * 2.0);
+                
+                vec2 leftArmPos = pos - vec2(-0.08, -0.05);
+                leftArmPos = mat2(cos(waveAngle), -sin(waveAngle), 
+                                  sin(waveAngle), cos(waveAngle)) * leftArmPos;
+                float leftArm = sdRoundedBox(leftArmPos - vec2(-0.06, 0.0), vec2(0.06, 0.02), 0.02);
+                
+                vec2 rightArmPos = pos - vec2(0.08, -0.05);
+                rightArmPos = mat2(cos(-waveAngle * 0.5), -sin(-waveAngle * 0.5), 
+                                   sin(-waveAngle * 0.5), cos(-waveAngle * 0.5)) * rightArmPos;
+                float rightArm = sdRoundedBox(rightArmPos - vec2(0.06, 0.0), vec2(0.06, 0.02), 0.02);
+                
+                mainShape = smin(mainShape, leftArm, 0.02);
+                mainShape = smin(mainShape, rightArm, 0.02);
+                
+                return mainShape;
+            }
+            
+            // Face colors
+            vec3 getFaceColor(vec2 st, vec2 center) {
+                vec2 pos = (st - center) * 1.8;
+                
+                // Eyes
+                vec2 leftEye = pos - vec2(-0.03, -0.12);
+                vec2 rightEye = pos - vec2(0.03, -0.12);
+                float leftEyeOuter = length(leftEye * vec2(0.7, 1.0)) - 0.025;
+                float rightEyeOuter = length(rightEye * vec2(0.7, 1.0)) - 0.025;
+                
+                vec2 lookDir = (u_mouse / u_resolution - vec2(0.5)) * 0.01;
+                float leftIris = length(leftEye - lookDir) - 0.015;
+                float rightIris = length(rightEye - lookDir) - 0.015;
+                
+                float leftPupil = length(leftEye - lookDir) - 0.006;
+                float rightPupil = length(rightEye - lookDir) - 0.006;
+                
+                float leftHighlight = length(leftEye - vec2(-0.006, -0.006)) - 0.004;
+                float rightHighlight = length(rightEye - vec2(-0.006, -0.006)) - 0.004;
+                
+                // Happy smile (wider when collecting)
+                vec2 mouthPos = pos - vec2(0.0, -0.07);
+                float smileWidth = 0.025 + u_clickEffect * 0.01;
+                float smile = abs(length(mouthPos * vec2(0.7, 3.0)) - smileWidth) - 0.004;
+                if (mouthPos.y < -0.002) smile = 1.0;
+                
+                vec3 color = vec3(0.0);
+                
+                if (leftEyeOuter < 0.0 || rightEyeOuter < 0.0) {
+                    color = vec3(1.0);
+                }
+                if (leftIris < 0.0 || rightIris < 0.0) {
+                    color = vec3(0.4, 0.3, 0.8);
+                }
+                if (leftPupil < 0.0 || rightPupil < 0.0) {
+                    color = vec3(0.0);
+                }
+                if (leftHighlight < 0.0 || rightHighlight < 0.0) {
+                    color = vec3(1.0);
+                }
+                if (smile < 0.0) {
+                    color = vec3(0.0);
+                }
+                
+                return color;
+            }
+            
+            // Glow effect
+            float glow(float dist, float intensity, float size) {
+                return intensity / (dist * size + 1.0);
+            }
+            
+            void main() {
+                vec2 st = vTexCoord;
+                vec2 pos = st - vec2(0.5);
+                
+                vec2 mouse = u_mouse / u_resolution;
+                mouse.y = 1.0 - mouse.y;
+                
+                // Floating animation
+                vec2 animatedMouse = mouse;
+                animatedMouse.y += sin(u_time * 1.8) * 0.008;
+                animatedMouse.x += cos(u_time * 1.5) * 0.005;
+                
+                float ghost = ghostShape(st, animatedMouse);
+                vec3 faceColor = getFaceColor(st, animatedMouse);
+                
+                // Enhanced glow for power-ups
+                float glowMultiplier = 1.0 + u_superGlow * 2.0;
+                float glow1 = glow(abs(ghost), 1.5 * glowMultiplier, 40.0);
+                float glow2 = glow(abs(ghost), 0.8 * glowMultiplier, 25.0);
+                float glow3 = glow(abs(ghost), 0.5 * glowMultiplier, 12.0);
+                
+                // Speed trail effect
+                float speedTrail = 0.0;
+                if (u_speedBoost > 0.0) {
+                    vec2 trailPos = st - mouse + vec2(0.05, 0.0);
+                    float trailGhost = ghostShape(st, trailPos);
+                    speedTrail = glow(abs(trailGhost), u_speedBoost * 0.5, 50.0);
+                }
+                
+                // Click/dash effect
+                float clickDist = length(st - mouse);
+                float clickGlow = u_clickEffect * exp(-clickDist * 3.0) * (1.0 + sin(clickDist * 12.0 - u_time * 6.0) * 0.5);
+                
+                float totalGlow = glow1 + glow2 + glow3 + clickGlow * 0.8 + speedTrail;
+                
+                vec3 color = vec3(0.0);
+                
+                // Ghost body
+                if (ghost < 0.0) {
+                    if (length(faceColor) > 0.01) {
+                        color = faceColor;
+                    } else {
+                        // Rainbow tint when super glow is active
+                        vec3 bodyColor = vec3(0.92, 0.94, 0.98);
+                        if (u_superGlow > 0.0) {
+                            bodyColor += sin(vec3(u_time * 3.0, u_time * 3.0 + 2.1, u_time * 3.0 + 4.2)) * 0.1 * u_superGlow;
+                        }
+                        color = bodyColor;
+                    }
+                }
+                
+                // Glow colors (enhanced with power-ups)
+                vec3 glowColor = vec3(0.85, 0.9, 1.0);
+                if (u_superGlow > 0.0) {
+                    glowColor = mix(glowColor, vec3(1.0, 0.8, 0.3), u_superGlow * 0.5);
+                }
+                color += glowColor * totalGlow * 0.35;
+                color += vec3(0.8, 0.85, 1.0) * glow1 * 0.15;
+                
+                // Festival sparkles
+                float sparkle = 0.0;
+                for(int i = 0; i < 8; i++) {
+                    vec2 sparklePos = vec2(
+                        sin(u_time * 0.6 + float(i) * 2.1) * 0.3 + 0.5,
+                        cos(u_time * 0.8 + float(i) * 1.7) * 0.3 + 0.5
+                    );
+                    float sDist = length(st - sparklePos);
+                    float twinkle = sin(u_time * 4.0 + float(i) * 1.5) * 0.5 + 0.5;
+                    sparkle += 0.001 * twinkle / (sDist * sDist + 0.002);
+                }
+                
+                // Halloween colors for sparkles
+                vec3 sparkleColor = mix(vec3(1.0, 0.6, 0.2), vec3(0.6, 0.2, 1.0), sin(u_time) * 0.5 + 0.5);
+                color += sparkleColor * sparkle * 0.5;
+                
+                // Spooky fog effect in background
+                float fog = sin(st.x * 10.0 + u_time) * sin(st.y * 10.0 - u_time * 0.5) * 0.05;
+                
+                // Halloween gradient background
+                vec3 bg = vec3(0.08, 0.05, 0.15) + vec3(0.05, 0.03, 0.2) * (1.0 - st.y);
+                bg += vec3(0.1, 0.05, 0.15) * fog;
+                
+                color = mix(bg, color, min(1.0, totalGlow * 0.8 + (ghost < 0.0 ? 0.95 : 0.0)));
+                
+                gl_FragColor = vec4(color, 1.0);
+            }
+        `;
+        
+        // Game object classes with fixed distance calculations
+        class Candy {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.type = Math.floor(Math.random() * 4);
+                this.collected = false;
+                this.wobble = Math.random() * Math.PI * 2;
+                this.floatSpeed = Math.random() * 0.5 + 0.5;
+                this.size = 20;
+            }
+            
+            update() {
+                this.wobble += 0.05;
+                this.y += Math.sin(this.wobble) * this.floatSpeed;
+                
+                // Magnet effect
+                if (magnetActive) {
+                    let dx = targetPos.x - this.x;
+                    let dy = targetPos.y - this.y;
+                    let distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance < 150 && distance > 30) {
+                        this.x += (dx / distance) * 5;
+                        this.y += (dy / distance) * 5;
+                    }
+                }
+                
+                // Collection detection
+                let dx = this.x - targetPos.x;
+                let dy = this.y - targetPos.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < 30 && !this.collected) {
+                    this.collected = true;
+                    candyCount++;
+                    score += 10 * combo;
+                    
+                    // Update combo
+                    if (Date.now() - lastCollectTime < 1000) {
+                        combo = Math.min(combo + 1, 10);
+                        showCombo();
+                    } else {
+                        combo = 1;
+                    }
+                    lastCollectTime = Date.now();
+                    
+                    // Create particles
+                    for (let i = 0; i < 10; i++) {
+                        particles.push(new Particle(this.x, this.y, '🍬'));
+                    }
+                    
+                    updateUI();
+                    createFloatingText(this.x, this.y, `+${10 * combo}`);
+                }
+            }
+            
+            display(p) {
+                if (!this.collected) {
+                    p.push();
+                    p.translate(this.x, this.y);
+                    p.rotate(this.wobble * 0.5);
+                    p.textSize(this.size);
+                    p.textAlign(p.CENTER, p.CENTER);
+                    
+                    // Different candy emojis
+                    let candies = ['🍬', '🍭', '🍫', '🧁'];
+                    p.text(candies[this.type], 0, 0);
+                    p.pop();
+                }
+            }
+        }
+        
+        class GhostFriend {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.found = false;
+                this.alpha = 50;
+                this.targetAlpha = 50;
+                this.floatOffset = Math.random() * Math.PI * 2;
+                this.frameCount = 0;
+            }
+            
+            update() {
+                this.frameCount++;
+                // Floating animation
+                this.y += Math.sin(this.frameCount * 0.02 + this.floatOffset) * 0.5;
+                
+                // Reveal when Casper gets close
+                let dx = this.x - targetPos.x;
+                let dy = this.y - targetPos.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < 100) {
+                    this.targetAlpha = Math.min(255, this.targetAlpha + 10);
+                    
+                    if (distance < 40 && !this.found) {
+                        this.found = true;
+                        friendCount++;
+                        score += 100 * combo;
+                        
+                        for (let i = 0; i < 20; i++) {
+                            particles.push(new Particle(this.x, this.y, '👻'));
+                        }
+                        
+                        updateUI();
+                        createFloatingText(this.x, this.y, `Friend Found! +${100 * combo}`);
+                    }
+                } else {
+                    this.targetAlpha = 50;
+                }
+                
+                this.alpha = this.alpha + (this.targetAlpha - this.alpha) * 0.1;
+            }
+            
+            display(p) {
+                if (!this.found) {
+                    p.push();
+                    p.translate(this.x, this.y);
+                    p.fill(255, this.alpha);
+                    p.textSize(30);
+                    p.textAlign(p.CENTER, p.CENTER);
+                    p.text('👻', 0, 0);
+                    
+                    // Hint glow
+                    if (this.alpha > 100) {
+                        p.noFill();
+                        p.stroke(183, 148, 246, this.alpha * 0.5);
+                        p.strokeWeight(2);
+                        p.circle(0, 0, 50);
+                    }
+                    p.pop();
+                }
+            }
+        }
+        
+        class Pumpkin {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.collected = false;
+                this.rotation = 0;
+            }
+            
+            update() {
+                this.rotation += 0.02;
+                
+                let dx = this.x - targetPos.x;
+                let dy = this.y - targetPos.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < 35 && !this.collected) {
+                    this.collected = true;
+                    pumpkinCount++;
+                    score += 50 * combo;
+                    
+                    // Special effect
+                    clickEffect = 1.0;
+                    
+                    for (let i = 0; i < 15; i++) {
+                        particles.push(new Particle(this.x, this.y, '🎃'));
+                    }
+                    
+                    updateUI();
+                    createFloatingText(this.x, this.y, `Pumpkin! +${50 * combo}`);
+                }
+            }
+            
+            display(p) {
+                if (!this.collected) {
+                    p.push();
+                    p.translate(this.x, this.y);
+                    p.rotate(this.rotation);
+                    p.textSize(35);
+                    p.textAlign(p.CENTER, p.CENTER);
+                    p.text('🎃', 0, 0);
+                    p.pop();
+                }
+            }
+        }
+        
+        class Bat {
+            constructor() {
+                this.x = Math.random() * window.innerWidth;
+                this.y = Math.random() * window.innerHeight * 0.3;
+                this.vx = Math.random() * 4 - 2;
+                this.vy = Math.random() * 2 - 1;
+                this.wingFlap = 0;
+                this.frameCount = 0;
+            }
+            
+            update() {
+                this.frameCount++;
+                this.x += this.vx;
+                this.y += this.vy + Math.sin(this.frameCount * 0.1) * 0.5;
+                this.wingFlap += 0.3;
+                
+                // Wrap around screen
+                if (this.x < -50) this.x = window.innerWidth + 50;
+                if (this.x > window.innerWidth + 50) this.x = -50;
+                if (this.y < -50) this.y = window.innerHeight + 50;
+                if (this.y > window.innerHeight + 50) this.y = -50;
+                
+                // Occasionally change direction
+                if (Math.random() < 0.01) {
+                    this.vx = Math.random() * 4 - 2;
+                    this.vy = Math.random() * 2 - 1;
+                }
+            }
+            
+            display(p) {
+                p.push();
+                p.translate(this.x, this.y);
+                p.rotate(Math.sin(this.wingFlap) * 0.2);
+                p.textSize(25);
+                p.textAlign(p.CENTER, p.CENTER);
+                p.text('🦇', 0, 0);
+                p.pop();
+            }
+        }
+        
+        class Particle {
+            constructor(x, y, emoji) {
+                this.x = x;
+                this.y = y;
+                this.vx = Math.random() * 10 - 5;
+                this.vy = Math.random() * 10 - 5;
+                this.emoji = emoji;
+                this.life = 1.0;
+                this.size = Math.random() * 10 + 10;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.2; // gravity
+                this.life -= 0.02;
+                this.vx *= 0.98; // friction
+            }
+            
+            display(p) {
+                if (this.life > 0) {
+                    p.push();
+                    p.translate(this.x, this.y);
+                    p.fill(255, this.life * 255);
+                    p.textSize(this.size);
+                    p.textAlign(p.CENTER, p.CENTER);
+                    p.text(this.emoji, 0, 0);
+                    p.pop();
+                }
+            }
+        }
+        
+        // Create both canvases
+        function setup() {
+            // Background canvas with WebGL for shader
+            bgCanvas = createCanvas(windowWidth, windowHeight, WEBGL);
+            bgCanvas.position(0, 0);
+            
+            // Game canvas for 2D drawing
+            gameCanvas = createGraphics(windowWidth, windowHeight);
+            
+            // Initialize positions
+            mousePos = createVector(width / 2, height / 2);
+            targetPos = createVector(width / 2, height / 2);
+            
+            // Create shader
+            ghostShader = createShader(vertexShader, fragmentShader);
+            
+            // Spawn initial items
+            spawnItems();
+            
+            // Create bats for atmosphere
+            for (let i = 0; i < 5; i++) {
+                bats.push(new Bat());
+            }
+            
+            noStroke();
+        }
+        
+        function spawnItems() {
+            // Spawn candies
+            for (let i = 0; i < 15; i++) {
+                candies.push(new Candy(
+                    Math.random() * (width - 100) + 50,
+                    Math.random() * (height - 100) + 50
+                ));
+            }
+            
+            // Spawn ghost friends
+            for (let i = 0; i < 10; i++) {
+                ghostFriends.push(new GhostFriend(
+                    Math.random() * (width - 200) + 100,
+                    Math.random() * (height - 200) + 100
+                ));
+            }
+            
+            // Spawn pumpkins
+            for (let i = 0; i < 5; i++) {
+                pumpkins.push(new Pumpkin(
+                    Math.random() * (width - 100) + 50,
+                    Math.random() * (height - 100) + 50
+                ));
+            }
+        }
+        
+        function draw() {
+            // Update time
+            time += deltaTime * 0.001;
+            
+            // Smooth mouse following with speed boost
+            let lerpSpeed = speedBoost ? 0.2 : 0.1;
+            targetPos.x = lerp(targetPos.x, mousePos.x, lerpSpeed);
+            targetPos.y = lerp(targetPos.y, mousePos.y, lerpSpeed);
+            
+            // Update dash speed
+            dashSpeed *= 0.9;
+            if (dashSpeed > 0) {
+                let angle = atan2(mousePos.y - targetPos.y, mousePos.x - targetPos.x);
+                targetPos.x += cos(angle) * dashSpeed;
+                targetPos.y += sin(angle) * dashSpeed;
+            }
+            
+            // Update power-up timers
+            if (speedBoostTimer > 0) {
+                speedBoostTimer--;
+                if (speedBoostTimer === 0) speedBoost = false;
+            }
+            if (magnetTimer > 0) {
+                magnetTimer--;
+                if (magnetTimer === 0) magnetActive = false;
+            }
+            if (superGlowTimer > 0) {
+                superGlowTimer--;
+                if (superGlowTimer === 0) superGlow = false;
+            }
+            
+            // Update trail
+            trail.push({x: targetPos.x, y: targetPos.y, alpha: 255});
+            trail = trail.filter(t => {
+                t.alpha -= 5;
+                return t.alpha > 0;
+            });
+            
+            // Decay effects
+            clickEffect *= 0.92;
+            
+            // Draw shader background with Casper
+            shader(ghostShader);
+            ghostShader.setUniform('u_resolution', [width, height]);
+            ghostShader.setUniform('u_mouse', [targetPos.x, targetPos.y]);
+            ghostShader.setUniform('u_time', time);
+            ghostShader.setUniform('u_clickEffect', clickEffect);
+            ghostShader.setUniform('u_superGlow', superGlow ? 1.0 : 0.0);
+            ghostShader.setUniform('u_speedBoost', speedBoost ? 1.0 : 0.0);
+            rect(-width/2, -height/2, width, height);
+            
+            // Clear game canvas
+            gameCanvas.clear();
+            
+            // Draw trail on game canvas
+            for (let t of trail) {
+                gameCanvas.fill(255, 255, 255, t.alpha * 0.3);
+                gameCanvas.noStroke();
+                gameCanvas.circle(t.x, t.y, 10);
+            }
+            
+            // Update and draw bats
+            for (let bat of bats) {
+                bat.update();
+                bat.display(gameCanvas);
+            }
+            
+            // Update and draw candies
+            candies = candies.filter(candy => {
+                candy.update();
+                candy.display(gameCanvas);
+                return !candy.collected;
+            });
+            
+            // Respawn candies
+            if (candies.length < 5) {
+                for (let i = 0; i < 5; i++) {
+                    candies.push(new Candy(
+                        Math.random() * (width - 100) + 50,
+                        Math.random() * (height - 100) + 50
+                    ));
+                }
+            }
+            
+            // Update and draw ghost friends
+            for (let friend of ghostFriends) {
+                friend.update();
+                friend.display(gameCanvas);
+            }
+            
+            // Update and draw pumpkins
+            pumpkins = pumpkins.filter(pumpkin => {
+                pumpkin.update();
+                pumpkin.display(gameCanvas);
+                return !pumpkin.collected;
+            });
+            
+            // Update and draw particles
+            particles = particles.filter(p => {
+                p.update();
+                p.display(gameCanvas);
+                return p.life > 0;
+            });
+            
+            // Draw game canvas on top
+            resetShader();
+            image(gameCanvas, -width/2, -height/2);
+            
+            // Decay combo over time
+            if (Date.now() - lastCollectTime > 2000 && combo > 1) {
+                combo = 1;
+                updateUI();
+            }
+        }
+        
+        function mouseMoved() {
+            mousePos.x = mouseX;
+            mousePos.y = mouseY;
+        }
+        
+        function touchMoved() {
+            if (touches.length > 0) {
+                mousePos.x = touches[0].x;
+                mousePos.y = touches[0].y;
+            }
+            return false;
+        }
+        
+        function mousePressed() {
+            // Dash ability
+            dashSpeed = 20;
+            clickEffect = 1.0;
+            mousePos.x = mouseX;
+            mousePos.y = mouseY;
+        }
+        
+        function touchStarted() {
+            if (touches.length > 0) {
+                dashSpeed = 20;
+                clickEffect = 1.0;
+                mousePos.x = touches[0].x;
+                mousePos.y = touches[0].y;
+            }
+            return false;
+        }
+        
+        function keyPressed() {
+            if (key === ' ') activatePowerUp('speed');
+            if (key === 'm' || key === 'M') activatePowerUp('magnet');
+            if (key === 'g' || key === 'G') activatePowerUp('glow');
+        }
+        
+        function activatePowerUp(type) {
+            switch(type) {
+                case 'speed':
+                    if (!speedBoost) {
+                        speedBoost = true;
+                        speedBoostTimer = 300; // 5 seconds at 60fps
+                        updatePowerUpUI();
+                    }
+                    break;
+                case 'magnet':
+                    if (!magnetActive) {
+                        magnetActive = true;
+                        magnetTimer = 300;
+                        updatePowerUpUI();
+                    }
+                    break;
+                case 'glow':
+                    if (!superGlow) {
+                        superGlow = true;
+                        superGlowTimer = 300;
+                        updatePowerUpUI();
+                    }
+                    break;
+            }
+        }
+        
+        function updateUI() {
+            document.getElementById('candy-count').textContent = candyCount;
+            document.getElementById('score').textContent = score;
+            document.getElementById('friends').textContent = friendCount;
+            document.getElementById('pumpkins').textContent = pumpkinCount;
+            document.getElementById('combo').textContent = combo;
+        }
+        
+        function updatePowerUpUI() {
+            let powerUps = document.querySelectorAll('.power-up-item');
+            powerUps[0].classList.toggle('active', speedBoost);
+            powerUps[1].classList.toggle('active', magnetActive);
+            powerUps[2].classList.toggle('active', superGlow);
+        }
+        
+        function showCombo() {
+            let comboDisplay = document.getElementById('combo-display');
+            comboDisplay.textContent = `Combo x${combo}!`;
+            comboDisplay.style.opacity = '1';
+            setTimeout(() => {
+                comboDisplay.style.opacity = '0';
+            }, 1000);
+        }
+        
+        function createFloatingText(x, y, text) {
+            let elem = document.createElement('div');
+            elem.className = 'floating-text';
+            elem.textContent = text;
+            elem.style.left = x + 'px';
+            elem.style.top = y + 'px';
+            document.body.appendChild(elem);
+            
+            setTimeout(() => {
+                elem.remove();
+            }, 2000);
+        }
+        
+        function windowResized() {
+            resizeCanvas(windowWidth, windowHeight);
+            gameCanvas = createGraphics(windowWidth, windowHeight);
+        }
+    </script>
+</body>
+</html>
